@@ -138,9 +138,10 @@ docker run -d --name nems --restart unless-stopped --network host \
 found as a media server are both ssdp multicast, which docker's bridge
 network doesn't pass. the container runs as uid 1337 and keeps everything it
 writes (music, playlists, its own state) in `/library`. settings are the
-`NEMS_*` variables above (`-e NEMS_HOST=bedroom`). `compose.yaml` is the same
-thing for `docker compose`, and `make docker` builds the image from a
-checkout instead.
+`NEMS_*` variables above (`-e NEMS_HOST=bedroom`). `compose.yaml` does the
+same for `docker compose`, with a named volume for the library: docker makes
+it writable by the container, so uploads work with no `chown`. `make docker`
+builds the image from a checkout instead.
 
 ## tui keys
 

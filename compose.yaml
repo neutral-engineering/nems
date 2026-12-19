@@ -1,24 +1,37 @@
 # docker compose up -d
 #
-# The image: `docker compose build` here in the repo, or — on a box without
-# the source — set `image:` below to the published one,
-# ghcr.io/neutral-engineering/nems (built from every commit on main), or copy
-# over the nems.tar.zst that `make docker` saves and load it:
-#   zstd -dc nems.tar.zst | docker load
+# The image is the published one, built from every commit on main, for amd64
+# and arm64. docker only pulls `latest` when it has none yet, so to update:
+#   docker compose pull && docker compose up -d
 #
-# The library directory must be writable by uid 1337:
-#   mkdir -p library && sudo chown -R 1337:1337 library
+# To run a build of your own instead, `make docker` here in the repo tags it
+# `nems` (and saves nems.tar.zst for another box: `zstd -dc nems.tar.zst |
+# docker load`): put that name in `image:` below.
+#
+# The music, the playlists and nems's own state live in the docker volume
+# `nems-library`: it outlives the container and a new image.
 services:
   nems:
-    image: nems
-    build: .
+    image: ghcr.io/neutral-engineering/nems:latest
     restart: unless-stopped
     # SSDP multicast (finding WiiMs, being found as a media server) doesn't
     # cross docker's bridge network.
     network_mode: host
     volumes:
-      - ./library:/library
+      # A named volume: docker creates it owned by the container's user (uid
+      # 1337), so the library is writable and uploads work from the first
+      # start. To serve a directory of the host instead, swap in the second
+      # line; that directory has to be writable by 1337
+      # (`sudo chown -R 1337:1337 ./library`), or nems serves it read-only
+      # and uploads say how to fix it.
+      - library:/library
+      # - ./library:/library
     # environment:
     #   NEMS_HOST: study         # ip or device name; default: last selected, else first found
     #   NEMS_BIND: 0.0.0.0:7373
     #   NEMS_NO_UPNP: "1"        # don't advertise the library on the LAN
+
+volumes:
+  library:
+    # One name whatever directory this file sits in, not `<dir>_library`.
+    name: nems-library
