@@ -1,0 +1,24 @@
+# docker compose up -d
+#
+# The image: `docker compose build` here in the repo, or — on a box without
+# the source — set `image:` below to the published one
+# (ghcr.io/OWNER/nems, built from every commit on main), or copy over the
+# nems.tar.zst that `make docker` saves and load it:
+#   zstd -dc nems.tar.zst | docker load
+#
+# The library directory must be writable by uid 1337:
+#   mkdir -p library && sudo chown -R 1337:1337 library
+services:
+  nems:
+    image: nems
+    build: .
+    restart: unless-stopped
+    # SSDP multicast (finding WiiMs, being found as a media server) doesn't
+    # cross docker's bridge network.
+    network_mode: host
+    volumes:
+      - ./library:/library
+    # environment:
+    #   NEMS_HOST: study         # ip or device name; default: last selected, else first found
+    #   NEMS_BIND: 0.0.0.0:7373
+    #   NEMS_NO_UPNP: "1"        # don't advertise the library on the LAN

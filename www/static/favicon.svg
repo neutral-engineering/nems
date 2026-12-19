@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" fill="#fcc21b" />
+  <!--
+    One hi-hat note: a stem, and the x head a cymbal is written with. The
+    mark is the music, not a letter, so it does not depend on the product's
+    name. #111 on yellow. The stem is as thick as the arms of the x (3
+    units) and its right edge runs into the outer corner of the arm it stands
+    on, so the two read as one stroke. The x is two 45-degree strokes between
+    even points, which is as sharp as a diagonal gets at 16px.
+  -->
+  <path fill="#111" d="M18 4h3v13h-3z" />
+  <path fill="none" stroke="#111" stroke-width="3" d="M10 16l10 10M20 16l-10 10" />
+</svg>

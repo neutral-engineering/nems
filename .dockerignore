@@ -1,0 +1,13 @@
+target/
+.git/
+# purchased music and local libraries are never build inputs
+zips/
+library/
+www/build/
+www/node_modules/
+www/.svelte-kit/
+# written inside the image build, from src/model.rs (the Dockerfile's `types`)
+www/src/lib/api.gen.ts
+# saved images (`make docker`)
+*.tar
+*.zst

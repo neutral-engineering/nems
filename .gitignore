@@ -1,0 +1,5 @@
+/target
+/zips/
+/library/
+# saved images (`make docker`)
+*.zst

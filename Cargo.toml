@@ -1,0 +1,111 @@
+[package]
+name = "nems"
+version = "0.0.1"
+edition = "2024"
+description = "neutral engineering music system: a WiiM / LinkPlay remote and a UPnP/DLNA media server in one binary"
+license = "GPL-3.0-or-later"
+# The newest any dependency needs (lofty 0.25, uuid); the code itself needs
+# 1.88 (let chains in edition 2024). Checked with `cargo +1.89.0 check`.
+rust-version = "1.89"
+
+[dependencies]
+# web server + the embedded svelte site (build.rs stages www/build into
+# $OUT_DIR/site; sppl re-exports rust-embed with folder interpolation).
+axum = "0.8"
+sppl = "0.0.5"
+# fs + io-util: uploads stream to disk, media streams from it.
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "signal", "process", "fs", "io-util"] }
+# stream::unfold: the SSE body, straight off the Snapshot watch channel;
+# StreamExt for the TUI's crossterm event stream and upload bodies;
+# future::select_all for the TUI's signals. Already in the tree through
+# axum/hyper.
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+
+# HTTP client for the WiiM's httpapi, UPnP and Sleevenote sync. rustls rather
+# than native-tls/openssl (no system libs), and `rustls-no-provider` + rustls
+# with `ring` instead of reqwest's default aws-lc-rs: vendored, no cmake.
+# `stream` lets Sleevenote uploads stream tracks straight from disk. lib.rs
+# installs the provider.
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "stream"] }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+# DIDL-Lite, SOAP envelopes and device descriptions are small documents read
+# once: a namespace-aware read-only tree, zero dependencies.
+roxmltree = "0.21.2"
+
+# terminal UI (src/tui/). crossterm's `event-stream` gives an async key
+# stream to select! against the Snapshot watch channel.
+ratatui = "0.30.2"
+crossterm = { version = "0.29.0", features = ["event-stream"] }
+# Display width, to truncate titles with "…" at a column (CJK is two cells
+# wide). Already in the tree through ratatui.
+unicode-width = "0.2.2"
+
+# misc
+anyhow = "1.0.104"
+# Bridge `log::` records (e.g. lofty tag warnings) into our subscriber.
+# Already in the tree through lofty/tokio/reqwest/tracing.
+log = "0.4"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+tracing = "0.1.44"
+
+# The local library (src/library.rs, src/ingest.rs). lofty reads tags and
+# stream properties for FLAC/MP3/M4A/Ogg/Opus/WAV/AIFF, pure Rust. Its default
+# feature (compressed ID3v2 frames, via flate2, already in the tree) stays on:
+# 0.25.5 doesn't build without it.
+lofty = "0.25"
+# Bandcamp zips: reading only, deflate only (flate2's miniz_oxide backend is in
+# the tree through sppl); no AES/bzip2/zstd/lzma.
+zip = { version = "9.7", default-features = false, features = ["deflate-flate2"] }
+# A zip's fingerprint (src/imports.rs): SHA-256 of its length and its end,
+# the same in the browser (www/src/lib/fingerprint.ts). Already in the tree
+# through sppl (rust-embed).
+sha2 = "0.11"
+# Track content hashes for two-way Sleevenote sync (src/sleevenote.rs): fast
+# streaming XXH3-64, pure Rust, zero transitive dependencies.
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+# SSDP advertiser (src/mediaserver/ssdp.rs): SO_REUSEADDR + SO_REUSEPORT
+# before bind, so :1900 is shared with MiniDLNA, avahi-ish stacks or another
+# nems, and per-interface multicast. Already in the tree through tokio.
+socket2 = { version = "0.6", features = ["all"] }
+# Enumerate the interface addresses to join 239.255.255.250 on and to
+# NOTIFY out of; no interface names hardcoded.
+if-addrs = "0.15"
+# statvfs (free space before accepting an upload) and geteuid (for the
+# "chown it" hint), safely; `param` for the page size and clock ticks that
+# turn /proc/self's numbers into bytes and seconds (src/process.rs). Already
+# in the tree through crossterm.
+rustix = { version = "1", features = ["fs", "param", "process"] }
+# Playlists (src/playlists.rs), in <library>/nems-metadata.db. `bundled`
+# compiles SQLite in (a C compiler at build time, no system library at run
+# time); no default features: the statement cache and the wasm backend
+# aren't needed.
+rusqlite = { version = "0.43", default-features = false, features = ["bundled"] }
+
+[build-dependencies]
+# Only its gzip step: none of the axum serving side.
+sppl = { version = "0.0.5", default-features = false }
+# build.rs writes the web contract's TypeScript (www/src/lib/api.gen.ts) from
+# the types in src/model.rs, which it compiles as a module of its own: ts-rs
+# for that, serde and thiserror because model.rs derives them. Build-only, so
+# no ts-rs in the binary. `no-serde-warnings`: the `try_from`/`into` newtypes
+# say their TypeScript themselves (`#[ts(type = …)]`).
+ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
+serde = { version = "1.0.230", features = ["derive"] }
+thiserror = "2.0.21"
+
+[dev-dependencies]
+# The tests read JSON responses (`.json()`); the app itself never does.
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls-no-provider"] }
+
+[lints.rust]
+# Set by build.rs for the crate, and so unset in build.rs itself: how
+# src/model.rs tells which of the two it is being compiled into.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(app_crate)'] }
+
+[profile.release]
+# Symbols and std's debuginfo are a third of the binary and nothing reads
+# them: panics still print file:line (those come from the panic message, not
+# from symbols), only backtraces lose their function names.
+strip = true

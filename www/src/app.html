@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#f5f2eb" />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<title>nems</title>
+		<script>
+			// Decide the theme before first paint, so a dark phone on the couch
+			// doesn't get a parchment flash every time the remote is opened.
+			try {
+				var saved = localStorage.getItem('theme');
+				if (
+					saved === 'dark' ||
+					(!saved && matchMedia('(prefers-color-scheme: dark)').matches)
+				) {
+					document.documentElement.classList.add('dark');
+					document
+						.querySelector('meta[name="theme-color"]')
+						.setAttribute('content', '#111111');
+				}
+			} catch (e) {}
+		</script>
+		%sveltekit.head%
+	</head>
+	<body>
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>

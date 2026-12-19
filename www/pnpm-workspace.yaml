@@ -1,0 +1,3 @@
+# pnpm 12 reads its settings here, not from .npmrc: without this line an
+# unsupported node (see `engines` in package.json) is only a warning.
+engineStrict: true

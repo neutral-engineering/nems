@@ -1,0 +1,3 @@
+# a LAN remote control: nothing here to index
+User-agent: *
+Disallow: /

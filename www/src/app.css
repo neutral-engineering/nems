@@ -1,0 +1,489 @@
+/* Bundled rather than Google Fonts: this is a LAN appliance remote, so it has
+   to look right with no internet and should make no third-party requests.
+   woff2 only — every browser that can run the app can read it. */
+@font-face {
+	font-family: 'IBM Plex Mono';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 400;
+	src: url('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2')
+		format('woff2');
+}
+
+@font-face {
+	font-family: 'IBM Plex Mono';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 600;
+	src: url('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2')
+		format('woff2');
+}
+
+@font-face {
+	font-family: 'IBM Plex Mono';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 700;
+	src: url('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-700-normal.woff2')
+		format('woff2');
+}
+
+:root {
+	--fg: #111111;
+	--bg: #f5f2eb;
+	--border: #d4d0c8;
+	--muted: #666666;
+	--yellow: #fcc21b;
+	/* The accent at low strength, for row hover/press — not a second colour. */
+	--yellow-wash: rgba(252, 194, 27, 0.14);
+
+	/* The smallest thing a thumb can reliably hit. */
+	--touch: 2.75rem;
+
+	/* The one column the page is laid out in (header, content, footer and
+	   pop-ups) and the gap between it and each rail hanging off its sides:
+	   the transport on the left, the volume and clock on the right. A media
+	   query cannot read these, so the breakpoints where the rails appear
+	   (760px for the clock, 900px for the transport and volume) are worked out
+	   from them by hand, in Clock, Transport and Volume. */
+	--column: 640px;
+	--rail-gap: 1.5rem;
+
+	color-scheme: light;
+}
+
+:root.dark {
+	--fg: #e5e5e5;
+	--bg: #111111;
+	--border: #333333;
+	--muted: #999999;
+	--yellow: #fcc21b;
+	--yellow-wash: rgba(252, 194, 27, 0.12);
+
+	/* Native scrollbars and the search field's clear button follow along. */
+	color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	/* The scrollbar's room is kept while a pop-up locks the page, so the
+	   column doesn't jump sideways under it. */
+	scrollbar-gutter: stable;
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+	/* A tap should look like the button's own :active, not a grey flash. */
+	-webkit-tap-highlight-color: transparent;
+}
+
+body {
+	font-family: 'IBM Plex Mono', monospace;
+	color: var(--fg);
+	background: var(--bg);
+	font-size: 1rem;
+	line-height: 1.7;
+	-webkit-font-smoothing: antialiased;
+	margin: 0;
+	padding: 0;
+	min-height: 100dvh;
+	display: flex;
+	flex-direction: column;
+}
+
+/* Typography and elements */
+h1 {
+	font-size: 1rem;
+	font-weight: 700;
+	margin-top: 2rem;
+	margin-bottom: 1.5rem;
+}
+
+h2 {
+	font-size: 1rem;
+	font-weight: 600;
+	margin-top: 2rem;
+	margin-bottom: 0.75rem;
+}
+
+p {
+	margin-top: 0;
+	margin-bottom: 1rem;
+}
+
+p + p {
+	margin-top: 1.75rem;
+}
+
+mark {
+	background: var(--yellow);
+	color: #111111;
+	padding: 0.05rem 0.25rem;
+	font-weight: 600;
+}
+
+a {
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-color: var(--yellow);
+	text-underline-offset: 3px;
+	transition:
+		background 0.15s ease,
+		color 0.15s ease;
+}
+
+button {
+	font-family: inherit;
+	font-size: 0.875rem;
+	line-height: 1.2;
+	padding: 0.5rem 1.5rem;
+	border: 1px solid #111111;
+	border-radius: 0;
+	background: var(--yellow);
+	color: #111111;
+	font-weight: 600;
+	cursor: pointer;
+	touch-action: manipulation;
+	transition:
+		background 0.15s ease,
+		color 0.15s ease,
+		border-color 0.15s ease;
+}
+
+button.btn-secondary {
+	background: transparent;
+	color: var(--fg);
+	border: 1px solid var(--border);
+	font-weight: 400;
+}
+
+button.btn-small {
+	padding: 0.25rem 0.75rem;
+	font-size: 0.75rem;
+}
+
+/* Hover is wrapped because on a phone it sticks: tap "next" and it would stay
+   inverted until you touched something else, reading as a toggled state. Touch
+   gets the same look from :active, for exactly as long as the finger is down. */
+@media (hover: hover) {
+	a:hover {
+		background: var(--yellow);
+		color: #111111;
+		text-decoration: none;
+	}
+
+	button:hover:not(:disabled) {
+		background: #111111;
+		color: var(--yellow);
+		border-color: #111111;
+	}
+
+	button.btn-secondary:hover:not(:disabled) {
+		border-color: #111111;
+		background: var(--yellow);
+		color: #111111;
+	}
+}
+
+button:active:not(:disabled) {
+	background: #111111;
+	color: var(--yellow);
+	border-color: #111111;
+}
+
+button.btn-secondary:active:not(:disabled) {
+	border-color: #111111;
+	background: var(--yellow);
+	color: #111111;
+}
+
+button:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+/* The bordered 2rem box every control in the header is cut from: the device
+   button, sleevenote (a button, or a link when sync is off here), the theme
+   toggle and info. What differs stays with each one: its type, its padding,
+   and the width of a square. The rest of the box, which the global `a` and
+   `button` rules would otherwise decide differently (border, colours,
+   underline, cursor), is spelled out here, so a link and a button come out
+   the same. */
+.header-control {
+	position: relative;
+	flex: none;
+	box-sizing: border-box;
+	height: 2rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-family: inherit;
+	border: 1px solid var(--border);
+	background: transparent;
+	color: var(--fg);
+	text-decoration: none;
+	cursor: pointer;
+}
+
+/* The box stays header-sized; the target grows to thumb size invisibly, into
+   the header's own padding. */
+.header-control::after {
+	content: '';
+	position: absolute;
+	inset: -0.375rem -0.25rem;
+}
+
+/* An icon or a letter alone in it: a square, the glyph dead centre. */
+.header-control-square {
+	width: 2rem;
+	padding: 0;
+}
+
+/* Lit like `button.btn-secondary`: the page's yellow under dark ink, not the
+   global button's inversion, since yellow text would not read on the light
+   page. Hover only where there is a pointer, :active for a finger, `.active`
+   for a control whose panel is open. `:not(:disabled)` is the global button
+   rules' own, and the weight it adds is what lets these beat them (and
+   `a:hover`); a control's own colour rule, such as the link that is off here,
+   has to stay lighter than this one, or hover would not show. */
+@media (hover: hover) {
+	.header-control:hover:not(:disabled) {
+		border-color: #111111;
+		background: var(--yellow);
+		color: #111111;
+	}
+}
+
+.header-control:active:not(:disabled),
+.header-control.active {
+	border-color: #111111;
+	background: var(--yellow);
+	color: #111111;
+}
+
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+[role='slider']:focus-visible,
+input[type='range']:focus-visible {
+	outline: 2px solid var(--yellow);
+	outline-offset: 2px;
+}
+
+input,
+textarea,
+select {
+	font-family: inherit;
+	font-size: 0.875rem;
+	padding: 0.5rem;
+	border: 1px solid var(--border);
+	background: var(--bg);
+	color: var(--fg);
+	border-radius: 0;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+	outline: none;
+	border-color: var(--fg);
+	box-shadow: 0 0 0 1px var(--yellow);
+}
+
+/* iOS zooms the page into any field under 16px when it is focused, and never
+   zooms back out — on the remote that strands you on half a list. */
+@media (pointer: coarse) {
+	input,
+	textarea,
+	select {
+		font-size: 1rem;
+	}
+}
+
+label {
+	font-size: 0.875rem;
+	font-weight: 600;
+	display: block;
+	margin-bottom: 0.35rem;
+}
+
+.error-text {
+	color: #a00;
+	font-size: 0.875rem;
+	margin-top: 0.5rem;
+}
+
+:root.dark .error-text {
+	/* #a00 on #111 is under 3:1; this is the same red, lit enough to read. */
+	color: #e05050;
+}
+
+.muted {
+	color: var(--muted);
+}
+
+.tnum {
+	font-variant-numeric: tabular-nums;
+}
+
+/* Visually hidden, but still read by a screen reader — the standard
+   clip-based pattern (not `display: none`, which assistive tech skips too). */
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* Tag / Badge */
+.badge {
+	font-size: 0.75rem;
+	line-height: 1.4;
+	padding: 0.1rem 0.4rem;
+	border: 1px solid var(--border);
+	background: var(--bg);
+	color: var(--muted);
+	display: inline-block;
+}
+
+/* The bullet: small filled circle with a yellow ring. Used for
+   playable things (library items); `.marker-box` is its container sibling. */
+.marker-dot,
+.marker-box {
+	flex: none;
+	display: inline-block;
+	width: 0.5rem;
+	height: 0.5rem;
+}
+
+.marker-dot {
+	border-radius: 50%;
+	background: var(--fg);
+	border: 1.5px solid var(--yellow);
+}
+
+.marker-box {
+	border: 1.5px solid var(--fg);
+}
+
+/* Range input: thin bordered track, yellow fill, square thumb. The fill is
+   `--pct`, set inline. WebKit has no progress pseudo-element, so there the
+   fill is a hard-stop gradient — a flat block of colour, not a blend. */
+input[type='range'] {
+	-webkit-appearance: none;
+	appearance: none;
+	display: block;
+	width: 100%;
+	height: var(--touch);
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	cursor: pointer;
+	touch-action: pan-y;
+}
+
+input[type='range']:focus {
+	box-shadow: none;
+}
+
+input[type='range']::-webkit-slider-runnable-track {
+	box-sizing: border-box;
+	height: 0.5rem;
+	border: 1px solid var(--fg);
+	background: linear-gradient(
+		to right,
+		var(--yellow) var(--pct, 0%),
+		transparent var(--pct, 0%)
+	);
+}
+
+input[type='range']::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	appearance: none;
+	width: 1.25rem;
+	height: 1.25rem;
+	/* Centre on the track's content box (track height less its two borders). */
+	margin-top: calc((0.5rem - 2px - 1.25rem) / 2);
+	border: 0;
+	border-radius: 0;
+	background: var(--fg);
+}
+
+input[type='range']::-moz-range-track {
+	box-sizing: border-box;
+	height: 0.5rem;
+	border: 1px solid var(--fg);
+	background: transparent;
+}
+
+input[type='range']::-moz-range-progress {
+	height: 0.5rem;
+	background: var(--yellow);
+}
+
+input[type='range']::-moz-range-thumb {
+	width: 1.25rem;
+	height: 1.25rem;
+	border: 0;
+	border-radius: 0;
+	background: var(--fg);
+}
+
+input[type='range']:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+/* A pop-up is open: the page behind it stays where it was. */
+html:has(dialog:modal) {
+	overflow: hidden;
+}
+
+/* A list row, usually one big button: the whole line is the target. */
+.row {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	width: 100%;
+	min-height: var(--touch);
+	padding: 0.5rem 0.25rem;
+	border: 0;
+	background: transparent;
+	color: var(--fg);
+	font-weight: 400;
+	text-align: left;
+}
+
+@media (hover: hover) {
+	button.row:hover:not(:disabled) {
+		background: var(--yellow-wash);
+		color: var(--fg);
+	}
+}
+
+button.row:active:not(:disabled) {
+	background: var(--yellow-wash);
+	color: var(--fg);
+}
+
+/* h2 with something on the right, used by every section. */
+.section-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin: 0 0 0.75rem;
+}
+
+.section-head h2 {
+	margin: 0;
+}

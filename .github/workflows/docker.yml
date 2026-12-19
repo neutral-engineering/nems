@@ -1,0 +1,154 @@
+# The image, on every push to main. The checks come first (`docker build
+# --target test`: everything `make lint`, `make test` and `make test-www`
+# run), then the release image for amd64 and arm64, each built and
+# smoke-tested on a runner of its own architecture, then one tag over both:
+#
+#   ghcr.io/<owner>/<repo>:latest
+#   ghcr.io/<owner>/<repo>:<YYYY-MM-DD-sha7>   (what `nems --version` prints)
+#
+# Those two only move once both architectures have built and served the real
+# site; until then a commit's images sit under `<version>-<arch>`.
+#
+# Actions are pinned by commit, since a tag can be moved and this job can
+# write packages; the release each commit is, is beside it.
+name: docker
+
+on:
+  push:
+    branches: [main]
+  # By hand, from the Actions tab. On a branch other than main only the
+  # checks run: nothing is pushed.
+  workflow_dispatch:
+
+# A newer push supersedes a run still going, so `latest` can't land on the
+# older commit after the newer one's.
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: name the image and the build
+        id: meta
+        run: |
+          # ghcr wants lower case, however the owner spells their name.
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          # The form build.rs stamps and `make docker` passes: the commit's
+          # date and its sha7. The build context has no .git to read it from.
+          echo "version=$(git log -1 --format=%cs)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: every check (the Dockerfile's `test` stage)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: test
+          push: false
+          cache-from: type=gha,scope=test
+          cache-to: type=gha,mode=max,scope=test
+
+  image:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          # A real arm64 machine: the release build under emulation takes
+          # the better part of an hour.
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ${{ needs.test.outputs.image }}
+      VERSION: ${{ needs.test.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          push: true
+          tags: ${{ env.IMAGE }}:${{ env.VERSION }}-${{ matrix.arch }}
+          build-args: NEMS_VERSION=${{ env.VERSION }}
+          # `source` is what ties the package to this repository on GitHub.
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=image-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=image-${{ matrix.arch }}
+      # The image as the registry now has it, run as a user would run it: it
+      # reports this build, and what it serves at / is the real site, not the
+      # placeholder build.rs embeds when it is given none.
+      - name: smoke
+        run: |
+          set -euo pipefail
+          tag="$IMAGE:$VERSION-$ARCH"
+          docker pull "$tag"
+          said="$(docker run --rm "$tag" --version)"
+          echo "$said"
+          [[ "$said" == *"$VERSION"* ]] || { echo "::error::the image reports \"$said\", expected $VERSION"; exit 1; }
+
+          # `serve` on docker's bridge network, pinned to an address nothing
+          # answers: the site and /api/version need no speaker.
+          id="$(docker run -d -p 127.0.0.1:7373:7373 "$tag" serve --host 127.0.0.1:9)"
+          trap 'docker logs "$id" || true; docker rm -f "$id" >/dev/null || true' EXIT
+          page=""
+          for _ in $(seq 60); do
+            # --compressed: the site is stored gzipped and served that way.
+            if page="$(curl -fsS --compressed http://127.0.0.1:7373/)"; then break; fi
+            sleep 1
+          done
+          [[ -n "$page" ]] || { echo "::error::nothing served on :7373 within 60s"; exit 1; }
+          if [[ "$page" == *"site not built"* || "$page" != *"_app/"* ]]; then
+            echo "::error::/ is build.rs's placeholder, not the real site"; exit 1
+          fi
+          api="$(curl -fsS http://127.0.0.1:7373/api/version)"
+          [[ "$api" == *"\"$VERSION\""* ]] || { echo "::error::/api/version says $api, expected $VERSION"; exit 1; }
+          echo "smoke ok: / is the real site, /api/version says $VERSION"
+
+  publish:
+    needs: [test, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    env:
+      IMAGE: ${{ needs.test.outputs.image }}
+      VERSION: ${{ needs.test.outputs.version }}
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # One name for both architectures: docker picks the right one on pull.
+      - name: tag `latest` and the version
+        run: |
+          docker buildx imagetools create \
+            -t "$IMAGE:$VERSION" -t "$IMAGE:latest" \
+            "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          docker buildx imagetools inspect "$IMAGE:latest"

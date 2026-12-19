@@ -1,0 +1,22 @@
+node_modules
+
+# Output
+/.svelte-kit
+/build
+
+# The API's types, written by build.rs from src/model.rs on every cargo build
+/src/lib/api.gen.ts
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*
+!.env.example
+!.env.test
+
+# Vite
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
