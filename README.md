@@ -5,6 +5,10 @@ that runs the music in a house: a remote for wiim / linkplay streamers, and
 a music library of its own that every upnp/dlna player on the lan can browse
 and stream.
 
+<p align="center">
+  <img src="zzz_nems.png" width="430" alt="the nems web remote: what's playing, transport and volume, and the library's albums">
+</p>
+
 - remote: play, pause, stop, next, prev, seek, volume, presets, and
   switching between the wiims on the lan, from a ratatui terminal ui or a
   svelte web remote (for your phone), both thin clients of one controller
