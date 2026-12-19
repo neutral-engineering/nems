@@ -1,9 +1,9 @@
 # docker compose up -d
 #
 # The image: `docker compose build` here in the repo, or — on a box without
-# the source — set `image:` below to the published one
-# (ghcr.io/OWNER/nems, built from every commit on main), or copy over the
-# nems.tar.zst that `make docker` saves and load it:
+# the source — set `image:` below to the published one,
+# ghcr.io/neutral-engineering/nems (built from every commit on main), or copy
+# over the nems.tar.zst that `make docker` saves and load it:
 #   zstd -dc nems.tar.zst | docker load
 #
 # The library directory must be writable by uid 1337:

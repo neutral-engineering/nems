@@ -131,7 +131,7 @@ to the github container registry, as `latest` and as the build it is
 ```sh
 mkdir -p library && sudo chown -R 1337:1337 library
 docker run -d --name nems --restart unless-stopped --network host \
-  -v ./library:/library ghcr.io/OWNER/nems
+  -v ./library:/library ghcr.io/neutral-engineering/nems
 ```
 
 `--network host` is not optional on a normal lan: finding wiims and being
